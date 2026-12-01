@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>
+/*<!--INJECT:style.css-->*/
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1>__TITLE__</h1>
+    <a class="navl" href="index.html">Model</a>
+    <a class="navl __ONBASE__" href="baseload.html">Baseload curve</a>
+    <a class="navl __ONPEAK__" href="peak.html">Peak curve</a>
+    <span class="spacer"></span>
+  </div>
+  <div class="blurb">Clean dark and spark spreads across the forward curve, against __POWERLC__ power. <span id="asof"></span></div>
+</header>
+<div id="kpis"></div>
+<main>
+  <aside id="inputs"></aside>
+  <section class="dmain">
+    <div class="card"><h3>Clean dark vs clean spark spread <span class="sub">EUR/MWh · __POWERLC__ · fuel and carbon only, no O&amp;M</span></h3><div id="c-spreads"></div></div>
+    <div class="card"><h3>__POWER__ power against fuel and carbon costs <span class="sub">EUR/MWh_e</span></h3><div id="c-costs"></div></div>
+    <div class="card"><h3>TTF against the switching TTF <span class="sub">EUR/MWh · shaded months: gas runs first, O&amp;M included</span></h3><div id="c-switch"></div></div>
+    <div class="card"><h3>Curve <span class="sub">EUR/MWh unless marked</span></h3><div class="scroll" id="table"></div></div>
+  </section>
+</main>
+<script>
+const MODE = '__MODE__';
+const CURVE = /*CURVE-START*/null/*CURVE-END*/;
+/*<!--INJECT:params.js-->*/
+/*<!--INJECT:engine.js-->*/
+/*<!--INJECT:dash.js-->*/
+</script>
+</body></html>

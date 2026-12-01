@@ -1,0 +1,13 @@
+# Live prices pulled from Bloomberg - licensed data, never commit
+out/
+
+# Local tooling
+.claude/
+__pycache__/
+*.py[cod]
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

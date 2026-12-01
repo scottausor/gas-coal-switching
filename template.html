@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gas-Coal Switching</title>
+<style>
+/*<!--INJECT:style.css-->*/
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1>Gas-Coal Switching</h1>
+    <div class="tabs">
+      <button class="on" data-view="v-model">Model</button>
+      <button data-view="v-method">Methodology</button>
+    </div>
+    <a class="navl" href="baseload.html">Baseload curve</a><a class="navl" href="peak.html">Peak curve</a>
+    <span class="spacer"></span>
+    <button class="btn" id="reset">Reset</button>
+    <button class="btn" id="share">Share scenario</button>
+  </div>
+  <div class="blurb">Which plant runs first in Europe, coal or gas, and the TTF, carbon and coal prices where that flips. Amber dots mark typical values, not verified ones.</div>
+</header>
+<div id="kpis"></div>
+<main>
+  <aside id="inputs"></aside>
+  <section class="view" id="v-model">
+    <div class="row">
+      <div class="card"><h3>Short-run marginal cost <span class="sub">EUR per MWh of electricity</span></h3>
+        <div id="stack-chart"></div>
+        <div class="legend"><span><i style="background:var(--coal)"></i>coal fuel</span><span><i style="background:var(--gas)"></i>gas fuel</span><span><i style="background:var(--carbon)"></i>carbon</span><span><i style="background:var(--vom)"></i>variable O&amp;M</span></div>
+      </div>
+      <div class="card"><h3>Cost stack</h3><div id="stack-table"></div></div>
+    </div>
+    <div class="card"><h3>Switching TTF against the carbon price <span class="sub">gas is cheaper anywhere below its line</span></h3>
+      <div id="curve"></div></div>
+    <div class="card"><h3>Coal SRMC minus gas SRMC <span class="sub">EUR/MWh_e · blue = gas cheaper · today outlined · ±50% around today</span></h3>
+      <div class="scroll" id="heat"></div></div>
+    <div class="row">
+      <div class="card"><h3>What moves the gap <span class="sub">change in coal minus gas, EUR/MWh_e</span></h3><div id="tornado"></div></div>
+      <div class="card"><h3>Switching TTF by fleet <span class="sub">EUR/MWh · blue = gas runs first at today's TTF</span></h3>
+        <div class="scroll" id="fleet"></div>
+        <p class="foot">Each cell is the TTF below which a gas unit of that efficiency undercuts a coal unit of that efficiency, at today's coal and carbon prices.</p></div>
+    </div>
+  </section>
+  <section class="view" id="v-method" hidden>
+    <div id="methodology"><!--METHODOLOGY--></div>
+  </section>
+</main>
+<script>
+/*<!--INJECT:params.js-->*/
+/*<!--INJECT:engine.js-->*/
+/*<!--INJECT:ui.js-->*/
+</script>
+</body></html>

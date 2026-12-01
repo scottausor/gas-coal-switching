@@ -1,0 +1,48 @@
+<h2>1. What it answers</h2>
+<p>A coal unit and a gas unit both sell into the same power market. Whichever has the lower
+short-run marginal cost (SRMC) runs first. This model puts both on the same footing,
+euros per MWh of electricity, and solves for the TTF, EUA and API2 prices at which the order flips.</p>
+
+<h2>2. Coal</h2>
+<span class="eq">heat per tonne (MWh/t) = kcal/kg × 4.1868 / 3600          6,000 NAR → 6.978
+coal at plant (EUR/MWh_th) = (API2 $/t ÷ EURUSD + logistics EUR/t) ÷ heat per tonne
+coal SRMC = coal at plant ÷ η_coal + EUA × EF_coal ÷ η_coal + VOM_coal</span>
+<p>API2 is priced on a net (NAR) basis, so it lines up with net plant efficiencies without any further conversion.
+The default emission factor is the IPCC value for bituminous coal, 94.6 kg CO2/GJ = 0.341 t per MWh of heat.</p>
+
+<h2>3. Gas</h2>
+<span class="eq">gas at plant (EUR/MWh_th,net) = (TTF + transport) ÷ (NCV/GCV)
+gas SRMC = gas at plant ÷ η_gas + EUA × EF_gas ÷ η_gas + VOM_gas</span>
+<p>TTF is quoted per MWh of <b>gross</b> heat (GCV/HHV). Plant efficiencies are almost always <b>net</b> (NCV/LHV).
+One MWh of gross gas holds about 0.901 MWh of net heat, so a model that skips this step understates gas costs by
+roughly 11% (about 7 EUR/MWh_e at 35 EUR TTF and 55% efficiency). The toggle lets you match a quick model that
+ignores it. The gas emission factor is the IPCC value, 56.1 kg/GJ = 0.202 t per MWh of net heat.</p>
+
+<h2>4. Clean spreads</h2>
+<span class="eq">clean dark spread  = power − (coal fuel + coal carbon)
+clean spark spread = power − (gas fuel + gas carbon)</span>
+<p>By market convention the spreads leave out variable O&amp;M. The merit-order comparison and every switching price
+include it, because it is a real cost of running the unit.</p>
+
+<h2>5. Switching prices</h2>
+<p>SRMC is linear in each price, so each switching price has a closed form:</p>
+<span class="eq">switching TTF  : gas SRMC(TTF) = coal SRMC          solved for TTF
+switching EUA  : (gas fuel + VOM − coal fuel − VOM) ÷ (coal intensity − gas intensity)
+switching API2 : coal SRMC(API2) = gas SRMC        solved for API2</span>
+<p>The switching EUA is also the <b>cost of the CO2 saved</b> by running gas instead of coal. Below it, switching
+costs money; above it, it saves money. If gas is already cheaper with no carbon price at all, there is no switching EUA.</p>
+
+<h2>6. Checked against a spreadsheet</h2>
+<p><code>check.js</code> reproduces a working CDS/CSS spreadsheet (35%/55% efficiency, per-MWh_e emission factors of
+0.88 and 0.34, gross gas basis, no O&amp;M) to within 0.003 EUR/MWh, then checks that the gap is exactly zero at each
+switching price and that the direction of every effect is right.</p>
+
+<h2>7. Limits</h2>
+<p>One coal unit against one gas unit. No start-up costs, part-load efficiency, minimum stable generation, must-run
+heat contracts, national carbon floors (such as the UK's Carbon Price Support), or capacity payments. The real fleet
+switches gradually over a band of prices, not at one point; the fleet table shows how wide that band is.
+Default prices are illustrative round numbers, not market data.</p>
+
+<h2>8. Live prices</h2>
+<p>With a Bloomberg Terminal on the same machine, <code>python tools/bloomberg_prices.py</code> pulls the prompt
+prices and opens this page with them filled in. The prices go into the page's URL only; nothing is saved in this repository.</p>

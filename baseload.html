@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baseload Switching Curve</title>
+<style>
+
+:root{
+  --bg:#0b0d0f; --panel:#101317; --panel2:#14181d; --border:#2a2e35;
+  --text:#e8e8e0; --muted:#8a8f98; --accent:#ff9f1c;
+  --pos:#3ddc84; --neg:#ff5c5c;
+  --coal:#9aa3ad; --gas:#4da6ff; --carbon:#c98bdb; --vom:#5c6670;
+  --mono:'Consolas','SF Mono','Menlo','Courier New',monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:12.5px;line-height:1.5}
+h1,h2,h3{font-weight:600;margin:0}
+a{color:var(--accent)}
+header{position:sticky;top:0;z-index:40;background:var(--panel);border-bottom:1px solid var(--border);padding:10px 16px}
+.hrow{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{font-size:14px;letter-spacing:.14em;color:var(--accent);text-transform:uppercase}
+.tabs{display:flex;border:1px solid var(--border);border-radius:3px;overflow:hidden}
+.tabs button{background:var(--panel2);color:var(--muted);border:0;padding:6px 13px;font:inherit;cursor:pointer;border-right:1px solid var(--border)}
+.tabs button:last-child{border-right:0}
+.tabs button.on{background:var(--accent);color:#141414;font-weight:700}
+.spacer{flex:1}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--border);padding:6px 13px;font:inherit;cursor:pointer;border-radius:3px}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.blurb{color:var(--muted);font-size:11.5px;margin-top:7px}
+#kpis{display:flex;flex-wrap:wrap;gap:1px;background:var(--border);border-bottom:1px solid var(--border)}
+.kpi{flex:1 1 150px;background:var(--panel);padding:9px 14px;display:flex;flex-direction:column;gap:2px}
+.kpi.big{background:var(--panel2)}
+.kl{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em}
+.kv{font-size:19px;font-weight:700}
+.kv.gas{color:var(--gas)} .kv.coal{color:var(--coal)}
+.ks{color:var(--muted);font-size:10.5px}
+.small{font-size:11px;font-weight:400;color:var(--muted)}
+.pos{color:var(--pos)} .neg{color:var(--neg)}
+main{display:grid;grid-template-columns:330px 1fr;align-items:start}
+#inputs{border-right:1px solid var(--border);padding:0 0 60px;position:sticky;top:0;max-height:100vh;overflow-y:auto}
+.view{padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.view[hidden]{display:none}
+.preset{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:5px}
+.preset select{background:var(--panel2);color:var(--text);border:1px solid var(--border);font:inherit;padding:5px}
+.grp{border-bottom:1px solid var(--border)}
+.grp>summary{cursor:pointer;padding:9px 14px;background:var(--panel);color:var(--accent);font-weight:700;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;list-style:none;user-select:none}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary::before{content:'+ ';color:var(--muted)}
+.grp[open]>summary::before{content:'- '}
+.gnote{margin:0;padding:8px 14px 2px;color:var(--muted);font-size:11px;font-style:italic}
+.fields{padding:6px 14px 12px}
+.fr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3.5px 0;min-height:26px}
+.fr.dim{opacity:.35;pointer-events:none}
+.fr.live .lb{color:var(--text)}
+.lb{color:var(--muted);font-size:11.5px;flex:1}
+.ib{display:flex;align-items:center;gap:5px}
+.ib input{width:84px;background:var(--panel2);border:1px solid var(--border);color:var(--text);font:inherit;padding:3px 6px;text-align:right;border-radius:2px}
+.ib input:focus{outline:none;border-color:var(--accent)}
+.ib em{color:var(--muted);font-style:normal;font-size:10px;width:70px}
+.fr.bool{cursor:pointer;justify-content:flex-start}
+.fr.bool input{accent-color:var(--accent);width:14px;height:14px;margin:0 6px 0 0}
+.unver{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-left:5px;vertical-align:middle;opacity:.85}
+.q{display:inline-block;width:12px;height:12px;line-height:12px;text-align:center;border:1px solid var(--border);border-radius:50%;color:var(--muted);font-size:9px;margin-left:5px;cursor:help;vertical-align:middle}
+.card{background:var(--panel);border:1px solid var(--border);padding:13px 15px;border-radius:3px;min-width:0}
+.card h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--accent);margin-bottom:10px}
+.sub{color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400;font-size:11px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.row>*{min-width:0}
+.scroll{overflow-x:auto}
+.tb{width:100%;border-collapse:collapse;font-size:11.5px}
+.tb th{color:var(--accent);text-align:left;font-weight:700;padding:5px 7px;border-bottom:1px solid var(--border);font-size:10.5px;text-transform:uppercase}
+.tb td{padding:3.5px 7px;border-bottom:1px solid rgba(42,46,53,.5)}
+.tb .n{text-align:right;font-variant-numeric:tabular-nums}
+.tb .dimt{color:var(--muted)}
+.tb .tot td{border-top:1px solid var(--border);font-weight:700;padding-top:6px}
+.hmt th.cnr{color:var(--muted);font-size:10px;text-transform:none}
+.hmt th.rh{text-align:right;color:var(--text);font-weight:600;font-size:11px}
+.hmt th.cur{color:var(--text);text-decoration:underline}
+.hm{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#0b0d0f}
+.hm.me{outline:2px solid var(--accent);outline-offset:-2px}
+.hm.g{background:rgba(77,166,255,.75)} .hm.c{background:rgba(154,163,173,.45)}
+.foot{color:var(--muted);font-size:11px;margin:9px 0 0;line-height:1.55}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:6px}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:5px;vertical-align:middle}
+.chart{width:100%;height:auto;display:block}
+.chart .gl{stroke:rgba(42,46,53,.7);stroke-width:1}
+.chart .zl{stroke:var(--muted);stroke-width:1.2}
+.chart .ax{fill:var(--muted);font-size:9.5px;text-anchor:end;font-family:var(--mono)}
+.chart .bl{fill:var(--muted);font-size:9.5px;text-anchor:middle;font-family:var(--mono)}
+.chart .bv{fill:var(--text);font-size:11px;text-anchor:middle;font-weight:700;font-family:var(--mono)}
+.chart .seg{fill:#0b0d0f;font-size:10px;text-anchor:middle;font-weight:700;font-family:var(--mono)}
+.chart .pw{stroke:var(--accent);stroke-width:1.3;stroke-dasharray:4 3}
+.chart .pwl{fill:var(--accent);font-size:9.5px;text-anchor:end;font-family:var(--mono)}
+.chart .ln{fill:none;stroke:var(--gas);stroke-width:1.4}
+.chart .ln.main{stroke-width:2.4}
+.chart .ln.dash{stroke-dasharray:5 4;opacity:.7}
+.chart .ln.dash2{stroke-dasharray:1.5 3;opacity:.8}
+.chart .lnl{fill:var(--gas);font-size:9.5px;text-anchor:end;font-family:var(--mono)}
+.chart .zone{fill:rgba(77,166,255,.09)}
+.chart .zl2{fill:var(--gas);font-size:10px;text-anchor:end;opacity:.8;font-family:var(--mono)}
+.chart circle.me{fill:var(--accent);stroke:#0b0d0f;stroke-width:1.5}
+.chart .mel{fill:var(--accent);font-size:10px;font-family:var(--mono)}
+#methodology{max-width:820px;line-height:1.65;font-size:12.5px}
+#methodology h2{font-size:13px;color:var(--accent);margin:18px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+#methodology code,#methodology .eq{background:var(--panel2);padding:1px 5px;border-radius:2px}
+#methodology .eq{display:block;padding:8px 10px;margin:6px 0;white-space:pre-wrap}
+@media (max-width:860px){
+  main{grid-template-columns:1fr}
+  #inputs{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--border);padding-bottom:0}
+  .row{grid-template-columns:1fr}
+  .view{padding:12px}
+}
+.navl{color:var(--muted);text-decoration:none;padding:6px 10px;border:1px solid var(--border);border-radius:3px}
+.navl:hover,.navl.on{color:var(--accent);border-color:var(--accent)}
+.chart .shade{fill:rgba(77,166,255,.08)}
+.chart .lg{fill:var(--muted);font-size:10px;font-family:var(--mono)}
+#asof{color:var(--muted);font-size:11px}
+#asof.demo{color:var(--accent)}
+.gasc{color:var(--gas)} .coalc{color:var(--coal)}
+.dmain{padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+
+
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1>Baseload Switching Curve</h1>
+    <a class="navl" href="index.html">Model</a>
+    <a class="navl on" href="baseload.html">Baseload curve</a>
+    <a class="navl " href="peak.html">Peak curve</a>
+    <span class="spacer"></span>
+  </div>
+  <div class="blurb">Clean dark and spark spreads across the forward curve, against baseload power. <span id="asof"></span></div>
+</header>
+<div id="kpis"></div>
+<main>
+  <aside id="inputs"></aside>
+  <section class="dmain">
+    <div class="card"><h3>Clean dark vs clean spark spread <span class="sub">EUR/MWh · baseload · fuel and carbon only, no O&amp;M</span></h3><div id="c-spreads"></div></div>
+    <div class="card"><h3>Baseload power against fuel and carbon costs <span class="sub">EUR/MWh_e</span></h3><div id="c-costs"></div></div>
+    <div class="card"><h3>TTF against the switching TTF <span class="sub">EUR/MWh · shaded months: gas runs first, O&amp;M included</span></h3><div id="c-switch"></div></div>
+    <div class="card"><h3>Curve <span class="sub">EUR/MWh unless marked</span></h3><div class="scroll" id="table"></div></div>
+  </section>
+</main>
+<script>
+const MODE = 'baseload';
+const CURVE = /*CURVE-START*/{"source":"demo","asof":"","eurusd":1.15,"months":[{"label":"Jan-27","api2Usd":103,"ttf":38,"eua":75,"base":97,"peak":110.49},{"label":"Feb-27","api2Usd":102.65,"ttf":37.25,"eua":75.31,"base":95.63,"peak":109.28},{"label":"Mar-27","api2Usd":101.6,"ttf":35.34,"eua":75.61,"base":91.7,"peak":105.79},{"label":"Apr-27","api2Usd":100.15,"ttf":32.76,"eua":75.92,"base":86.3,"peak":100.97},{"label":"May-27","api2Usd":98.7,"ttf":30.18,"eua":76.23,"base":80.9,"peak":96.15},{"label":"Jun-27","api2Usd":97.65,"ttf":28.27,"eua":76.54,"base":76.97,"peak":92.66},{"label":"Jul-27","api2Usd":97.3,"ttf":27.52,"eua":76.85,"base":75.6,"peak":91.45},{"label":"Aug-27","api2Usd":97.75,"ttf":28.11,"eua":77.17,"base":77.17,"peak":92.89},{"label":"Sep-27","api2Usd":98.9,"ttf":29.86,"eua":77.48,"base":81.3,"peak":96.62},{"label":"Oct-27","api2Usd":100.45,"ttf":32.28,"eua":77.8,"base":86.9,"peak":101.67},{"label":"Nov-27","api2Usd":102,"ttf":34.7,"eua":78.11,"base":92.5,"peak":106.73},{"label":"Dec-27","api2Usd":103.15,"ttf":36.45,"eua":78.43,"base":96.63,"peak":110.45},{"label":"Jan-28","api2Usd":103.6,"ttf":37.04,"eua":78.75,"base":98.2,"peak":111.89},{"label":"Feb-28","api2Usd":103.25,"ttf":36.29,"eua":79.07,"base":96.83,"peak":110.69},{"label":"Mar-28","api2Usd":102.2,"ttf":34.38,"eua":79.39,"base":92.9,"peak":107.19},{"label":"Apr-28","api2Usd":100.75,"ttf":31.8,"eua":79.72,"base":87.5,"peak":102.38},{"label":"May-28","api2Usd":99.3,"ttf":29.22,"eua":80.04,"base":82.1,"peak":97.56},{"label":"Jun-28","api2Usd":98.25,"ttf":27.31,"eua":80.37,"base":78.17,"peak":94.06},{"label":"Jul-28","api2Usd":97.9,"ttf":26.56,"eua":80.69,"base":76.8,"peak":92.86},{"label":"Aug-28","api2Usd":98.35,"ttf":27.15,"eua":81.02,"base":78.37,"peak":94.3},{"label":"Sep-28","api2Usd":99.5,"ttf":28.9,"eua":81.35,"base":82.5,"peak":98.03},{"label":"Oct-28","api2Usd":101.05,"ttf":31.32,"eua":81.69,"base":88.1,"peak":103.08},{"label":"Nov-28","api2Usd":102.6,"ttf":33.74,"eua":82.02,"base":93.7,"peak":108.13},{"label":"Dec-28","api2Usd":103.75,"ttf":35.49,"eua":82.35,"base":97.83,"peak":111.86},{"label":"Jan-29","api2Usd":104.2,"ttf":36.08,"eua":82.69,"base":99.4,"peak":113.3},{"label":"Feb-29","api2Usd":103.85,"ttf":35.33,"eua":83.02,"base":98.03,"peak":112.09},{"label":"Mar-29","api2Usd":102.8,"ttf":33.42,"eua":83.36,"base":94.1,"peak":108.6},{"label":"Apr-29","api2Usd":101.35,"ttf":30.84,"eua":83.7,"base":88.7,"peak":103.78},{"label":"May-29","api2Usd":99.9,"ttf":28.26,"eua":84.04,"base":83.3,"peak":98.96},{"label":"Jun-29","api2Usd":98.85,"ttf":26.35,"eua":84.39,"base":79.37,"peak":95.47},{"label":"Jul-29","api2Usd":98.5,"ttf":25.6,"eua":84.73,"base":78,"peak":94.26},{"label":"Aug-29","api2Usd":98.95,"ttf":26.19,"eua":85.07,"base":79.57,"peak":95.7},{"label":"Sep-29","api2Usd":100.1,"ttf":27.94,"eua":85.42,"base":83.7,"peak":99.43},{"label":"Oct-29","api2Usd":101.65,"ttf":30.36,"eua":85.77,"base":89.3,"peak":104.48},{"label":"Nov-29","api2Usd":103.2,"ttf":32.78,"eua":86.12,"base":94.9,"peak":109.53},{"label":"Dec-29","api2Usd":104.35,"ttf":34.53,"eua":86.47,"base":99.03,"peak":113.26}]}/*CURVE-END*/;
+
+/* ============================================================================
+   PARAMETER SCHEMA + PLANT PRESETS
+   `v: false` marks a default that is a typical value, not a verified one.
+   The UI shows these with an amber dot. Market prices are illustrative
+   round numbers, not live quotes - type in your own.
+   ========================================================================= */
+
+const SCHEMA = [
+  {
+    id: 'market', title: 'Market prices', open: true,
+    note: 'Illustrative round numbers. Replace with today\'s curve.',
+    fields: [
+      { k: 'api2Usd', label: 'API2 coal (CIF ARA)', unit: '$/t', step: 1, live: true,
+        help: 'Rotterdam coal swap, 6,000 kcal/kg NAR.' },
+      { k: 'eurusd', label: 'EUR/USD', unit: '$ per EUR', step: 0.005, live: true,
+        help: 'Dollars per euro. API2 is divided by this to get EUR/t.' },
+      { k: 'ttf', label: 'TTF gas', unit: 'EUR/MWh', step: 0.5, live: true,
+        help: 'Dutch TTF, quoted on gross calorific value (GCV/HHV).' },
+      { k: 'eua', label: 'EU carbon (EUA)', unit: 'EUR/t', step: 1, live: true },
+      { k: 'power', label: 'Power price', unit: 'EUR/MWh', step: 1, live: true,
+        help: 'Baseload or peak for the market the plants sell into. Only used for the clean spreads, not for the switching price.' },
+    ],
+  },
+  {
+    id: 'coal', title: 'Coal unit', open: true,
+    fields: [
+      { k: 'coalEffPct', label: 'Efficiency (net)', unit: '%', step: 0.5, v: true,
+        help: 'Net electrical efficiency. ~35% for an older hard-coal unit, ~45% for a modern supercritical one.' },
+      { k: 'coalKcal', label: 'Coal calorific value', unit: 'kcal/kg NAR', step: 50, v: true,
+        help: 'API2 is priced at 6,000 NAR. Change this only if the plant burns a different grade at the API2 price per tonne.' },
+      { k: 'coalLogisticsEur', label: 'ARA to plant logistics', unit: 'EUR/t', step: 0.25, v: false,
+        help: 'Barge or rail from ARA to the plant. Inland German plants typically pay a few euros a tonne.' },
+      { k: 'coalEf', label: 'Emission factor', unit: 'tCO2/MWh_th', step: 0.001, v: true,
+        help: 'IPCC default for bituminous coal: 94.6 kg/GJ = 0.341 t per MWh of heat.' },
+      { k: 'coalVom', label: 'Variable O&M', unit: 'EUR/MWh_e', step: 0.25, v: false,
+        help: 'Non-fuel running costs: limestone, ash disposal, wear. Excluded from the clean dark spread by convention.' },
+    ],
+  },
+  {
+    id: 'gas', title: 'Gas unit', open: true,
+    fields: [
+      { k: 'gasEffPct', label: 'Efficiency (net)', unit: '%', step: 0.5, v: true,
+        help: '~50% for an older CCGT, 55-58% for a modern one, ~38% for an open-cycle peaker.' },
+      { k: 'gasEffOnNcv', label: 'Efficiency is on net (NCV) basis', type: 'bool', v: true,
+        help: 'Plant efficiencies are normally quoted net (LHV) but TTF is priced gross (HHV). On: converts TTF to a net basis. Off: treats them as the same basis, as many quick models do.' },
+      { k: 'gcvToNcv', label: 'NCV / GCV ratio', unit: '', step: 0.001, v: true,
+        dependsOn: 'gasEffOnNcv',
+        help: 'Net heat per unit of gross heat for natural gas, about 0.901.' },
+      { k: 'gasTransportEur', label: 'Gas transport / exit fee', unit: 'EUR/MWh', step: 0.1, v: false,
+        help: 'Grid exit and capacity charges from the hub to the plant.' },
+      { k: 'gasEf', label: 'Emission factor', unit: 'tCO2/MWh_th', step: 0.001, v: true,
+        help: 'IPCC default for natural gas: 56.1 kg/GJ = 0.202 t per MWh of net heat.' },
+      { k: 'gasVom', label: 'Variable O&M', unit: 'EUR/MWh_e', step: 0.25, v: false },
+    ],
+  },
+];
+
+const DEFAULTS = {
+  api2Usd: 100, eurusd: 1.15, ttf: 35, eua: 75, power: 90,
+  coalEffPct: 38, coalKcal: 6000, coalLogisticsEur: 3.5, coalEf: 0.341, coalVom: 4,
+  gasEffPct: 55, gasEffOnNcv: true, gcvToNcv: 0.901, gasTransportEur: 0, gasEf: 0.202, gasVom: 2,
+};
+
+/* Plant pairs: each preset only touches the efficiencies and O&M. */
+const PRESETS = {
+  typical: { label: 'Typical: 38% coal vs 55% CCGT',
+    p: { coalEffPct: 38, gasEffPct: 55, coalVom: 4, gasVom: 2 } },
+  old:     { label: 'Old fleet: 33% coal vs 49% CCGT',
+    p: { coalEffPct: 33, gasEffPct: 49, coalVom: 5, gasVom: 2.5 } },
+  modern:  { label: 'Modern: 46% supercritical vs 58% CCGT',
+    p: { coalEffPct: 46, gasEffPct: 58, coalVom: 3.5, gasVom: 1.75 } },
+  peaker:  { label: 'Peaking: 38% coal vs 38% OCGT',
+    p: { coalEffPct: 38, gasEffPct: 38, coalVom: 4, gasVom: 4 } },
+  sheet:   { label: 'Quick model: 35% / 55%, no O&M, gross basis',
+    p: { coalEffPct: 35, gasEffPct: 55, coalVom: 0, gasVom: 0, gasEffOnNcv: false,
+         coalLogisticsEur: 0 } },
+};
+
+/* Sensitivities for the tornado: how much each input moves the coal-gas gap. */
+const TORNADO = [
+  { key: 'ttf', label: 'TTF', unit: 'EUR/MWh', delta: 5 },
+  { key: 'api2Usd', label: 'API2', unit: '$/t', delta: 10 },
+  { key: 'eua', label: 'EUA', unit: 'EUR/t', delta: 10 },
+  { key: 'gasEffPct', label: 'Gas efficiency', unit: 'pts', delta: 3 },
+  { key: 'coalEffPct', label: 'Coal efficiency', unit: 'pts', delta: 3 },
+  { key: 'eurusd', label: 'EUR/USD', unit: '', delta: 0.05 },
+];
+
+
+
+
+
+/* ============================================================================
+   GAS-COAL SWITCHING ENGINE
+   Pure calculation, no DOM. Every price is converted to EUR per MWh of
+   electricity (MWh_e) so a coal unit and a gas unit can be compared directly.
+
+   SRMC = fuel / efficiency + carbon intensity x EUA + variable O&M
+   Clean dark spread  = power - (coal fuel + carbon)     (market convention:
+   Clean spark spread = power - (gas  fuel + carbon)      no O&M in the spread)
+   ========================================================================= */
+
+const KCAL_TO_MJ = 0.0041868;          // 1 kcal = 4.1868 kJ
+const MJ_PER_MWH = 3600;
+
+/** MWh of heat in one tonne of coal at `kcal` kcal/kg (net basis). */
+function coalMWhPerTonne(kcal) {
+  return (kcal * 1000 * KCAL_TO_MJ) / MJ_PER_MWH;   // 6000 -> 6.978
+}
+
+/** Coal fuel cost in EUR per MWh of heat, delivered to the plant. */
+function coalFuelEurPerMWhTh(p) {
+  const eurPerT = p.api2Usd / p.eurusd + p.coalLogisticsEur;
+  return eurPerT / coalMWhPerTonne(p.coalKcal);
+}
+
+/** Gas fuel cost in EUR per MWh of heat on the basis the efficiency is quoted. */
+function gasFuelEurPerMWhTh(p) {
+  // TTF trades on gross (GCV/HHV). If the efficiency is net (NCV/LHV), one
+  // MWh of gross gas only delivers gcvToNcv MWh of net heat.
+  const basis = p.gasEffOnNcv ? p.gcvToNcv : 1;
+  return (p.ttf + p.gasTransportEur) / basis;
+}
+
+/** Gas emission factor per MWh of heat on the same basis as the efficiency. */
+function gasEfPerMWhTh(p) {
+  // the factor is entered per MWh NCV (IPCC convention, 56.1 kg/GJ = 0.202 t)
+  return p.gasEffOnNcv ? p.gasEf : p.gasEf * p.gcvToNcv;
+}
+
+/** Linear form of a unit's SRMC: srmc = fuelCoef * fuelPrice + co2Coef * EUA + vom */
+function unitCoefs(p) {
+  const effC = p.coalEffPct / 100, effG = p.gasEffPct / 100;
+  return {
+    coal: { fuel: 1 / effC, co2: p.coalEf / effC, vom: p.coalVom },
+    gas:  { fuel: 1 / effG, co2: gasEfPerMWhTh(p) / effG, vom: p.gasVom },
+  };
+}
+
+function compute(p) {
+  const k = unitCoefs(p);
+  const coalTh = coalFuelEurPerMWhTh(p);
+  const gasTh = gasFuelEurPerMWhTh(p);
+
+  const coal = {
+    fuel: coalTh * k.coal.fuel,
+    carbon: p.eua * k.coal.co2,
+    vom: k.coal.vom,
+    intensity: k.coal.co2,                    // tCO2 per MWh_e
+  };
+  coal.srmc = coal.fuel + coal.carbon + coal.vom;
+
+  const gas = {
+    fuel: gasTh * k.gas.fuel,
+    carbon: p.eua * k.gas.co2,
+    vom: k.gas.vom,
+    intensity: k.gas.co2,
+  };
+  gas.srmc = gas.fuel + gas.carbon + gas.vom;
+
+  const cds = p.power - (coal.fuel + coal.carbon);
+  const css = p.power - (gas.fuel + gas.carbon);
+
+  return {
+    coalTh, gasTh,
+    coalMWhPerT: coalMWhPerTonne(p.coalKcal),
+    coal, gas, cds, css,
+    gap: coal.srmc - gas.srmc,                // > 0 means gas is cheaper
+    cheaper: coal.srmc > gas.srmc ? 'gas' : 'coal',
+    switchTtf: switchTtf(p),
+    switchEua: switchEua(p),
+    switchApi2: switchApi2(p),
+    abatementCost: abatementCost(p),
+  };
+}
+
+/** TTF (EUR/MWh) at which gas SRMC equals coal SRMC, all else fixed. */
+function switchTtf(p) {
+  const k = unitCoefs(p);
+  const coalSrmc = coalFuelEurPerMWhTh(p) * k.coal.fuel + p.eua * k.coal.co2 + k.coal.vom;
+  const gasHeat = (coalSrmc - p.eua * k.gas.co2 - k.gas.vom) / k.gas.fuel;   // EUR/MWh_th
+  const basis = p.gasEffOnNcv ? p.gcvToNcv : 1;
+  return gasHeat * basis - p.gasTransportEur;
+}
+
+/** EUA (EUR/t) at which the two units cost the same. null if they never cross
+    at a non-negative carbon price, with the reason. */
+function switchEua(p) {
+  const k = unitCoefs(p);
+  const fixedC = coalFuelEurPerMWhTh(p) * k.coal.fuel + k.coal.vom;
+  const fixedG = gasFuelEurPerMWhTh(p) * k.gas.fuel + k.gas.vom;
+  const dCo2 = k.coal.co2 - k.gas.co2;                  // > 0 for any sane inputs
+  if (dCo2 <= 0) return { value: null, why: 'gas is as carbon-intensive as coal' };
+  const v = (fixedG - fixedC) / dCo2;
+  if (v < 0) return { value: null, why: 'gas is cheaper even with no carbon price' };
+  return { value: v, why: '' };
+}
+
+/** API2 (USD/t) at which coal SRMC equals gas SRMC. */
+function switchApi2(p) {
+  const k = unitCoefs(p);
+  const gasSrmc = gasFuelEurPerMWhTh(p) * k.gas.fuel + p.eua * k.gas.co2 + k.gas.vom;
+  const coalHeat = (gasSrmc - p.eua * k.coal.co2 - k.coal.vom) / k.coal.fuel;
+  const eurPerT = coalHeat * coalMWhPerTonne(p.coalKcal) - p.coalLogisticsEur;
+  return eurPerT * p.eurusd;
+}
+
+/** Cost of the CO2 saved by running gas instead of coal (EUR/tCO2).
+    Negative means switching saves money as well as carbon. */
+function abatementCost(p) {
+  const k = unitCoefs(p);
+  const fuelC = coalFuelEurPerMWhTh(p) * k.coal.fuel + k.coal.vom;
+  const fuelG = gasFuelEurPerMWhTh(p) * k.gas.fuel + k.gas.vom;
+  const dCo2 = k.coal.co2 - k.gas.co2;
+  return dCo2 > 0 ? (fuelG - fuelC) / dCo2 : null;
+}
+
+/** Grid of coal SRMC - gas SRMC over TTF x EUA. */
+function gapGrid(p, ttfs, euas) {
+  return euas.map(eua => ttfs.map(ttf => {
+    const r = compute({ ...p, ttf, eua });
+    return r.gap;
+  }));
+}
+
+/** Switching TTF for a range of plant-efficiency pairs at current prices. */
+function fleetTable(p, coalEffs, gasEffs) {
+  return coalEffs.map(ce => gasEffs.map(ge =>
+    switchTtf({ ...p, coalEffPct: ce, gasEffPct: ge })));
+}
+
+/** Change in (coal - gas) gap when each input moves by +/- its delta. */
+function tornado(p, items) {
+  const base = compute(p).gap;
+  return items.map(it => {
+    const lo = compute({ ...p, [it.key]: p[it.key] - it.delta }).gap - base;
+    const hi = compute({ ...p, [it.key]: p[it.key] + it.delta }).gap - base;
+    return { ...it, lo, hi, span: Math.abs(hi - lo) };
+  }).sort((a, b) => b.span - a.span);
+}
+
+
+
+
+
+/* ============================================================================
+   FORWARD-CURVE DASHBOARD (baseload or peak)
+   Runs the engine on every month of a forward curve. MODE ('baseload' |
+   'peak') and CURVE are set by the page. CURVE is a demo curve in the repo;
+   tools/bloomberg_prices.py writes a copy with live prices to out/.
+   ========================================================================= */
+
+const $ = s => document.querySelector(s);
+const f2 = v => (v === null || !isFinite(v)) ? 'n/a' : v.toFixed(2);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cls = v => v >= 0 ? 'pos' : 'neg';
+const sgn = v => (v >= 0 ? '+' : '') + f2(v);
+
+const PLANT_KEYS = ['coalEffPct', 'coalLogisticsEur', 'coalVom', 'gasEffPct', 'gasEffOnNcv', 'gasTransportEur', 'gasVom'];
+let plant = { ...DEFAULTS };
+const powerKey = MODE === 'peak' ? 'peak' : 'base';
+const powerName = MODE === 'peak' ? 'Peakload' : 'Baseload';
+
+function rows() {
+  return CURVE.months.map(m => {
+    const p = { ...plant, api2Usd: m.api2Usd, ttf: m.ttf, eua: m.eua,
+      eurusd: m.eurusd || CURVE.eurusd, power: m[powerKey] };
+    return { m, p, r: compute(p) };
+  });
+}
+
+/* ---------- plant inputs (no market prices: those come from the curve) ---- */
+function renderInputs() {
+  const fields = SCHEMA.filter(g => g.id !== 'market')
+    .flatMap(g => g.fields.map(fd => ({ ...fd, grp: g.title })))
+    .filter(fd => PLANT_KEYS.includes(fd.k));
+  let html = '<details class="grp" open><summary>Plants</summary><div class="fields">';
+  fields.forEach(fd => {
+    const dot = fd.v === false ? '<span class="unver" title="Typical value - replace with your own"></span>' : '';
+    const q = fd.help ? `<span class="q" title="${esc(fd.help)}">?</span>` : '';
+    const label = (fd.grp.startsWith('Coal') ? 'Coal ' : 'Gas ') + fd.label.charAt(0).toLowerCase() + fd.label.slice(1);
+    if (fd.type === 'bool') {
+      html += `<label class="fr bool"><input type="checkbox" id="in-${fd.k}" ${plant[fd.k] ? 'checked' : ''}><span class="lb">${esc(fd.label)}${dot}${q}</span></label>`;
+    } else {
+      html += `<div class="fr"><label class="lb" for="in-${fd.k}">${esc(label)}${dot}${q}</label>
+        <span class="ib"><input type="number" id="in-${fd.k}" step="${fd.step}" value="${plant[fd.k]}"><em>${esc(fd.unit)}</em></span></div>`;
+    }
+  });
+  html += '</div></details>';
+  $('#inputs').innerHTML = html;
+  $('#inputs').addEventListener('input', e => {
+    const k = e.target.id.slice(3);
+    if (e.target.type === 'checkbox') plant[k] = e.target.checked;
+    else { const v = parseFloat(e.target.value); if (!isFinite(v)) return; plant[k] = v; }
+    update();
+  });
+}
+
+/* ---------- line chart ----------------------------------------------------- */
+function lineChart(series, labels, opts = {}) {
+  const W = 760, H = opts.h || 260, L = 46, R = 16, T = 14, B = 40;
+  const vals = series.flatMap(s => s.v).filter(isFinite);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (opts.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+  const n = labels.length;
+  const x = i => L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1));
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label || '')}">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4;
+    s += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 6}" y="${y(v) + 3}">${v.toFixed(0)}</text>`;
+  }
+  if (opts.zero) s += `<line class="zl" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
+  const step = Math.ceil(n / 12);
+  labels.forEach((l, i) => { if (i % step === 0) s += `<text class="bl" x="${x(i)}" y="${H - 22}">${esc(l)}</text>`; });
+  if (opts.shade) opts.shade.forEach((on, i) => {
+    if (!on) return;
+    const w = (W - L - R) / Math.max(n - 1, 1);
+    s += `<rect class="shade" x="${x(i) - w / 2}" y="${T}" width="${w}" height="${H - T - B}"/>`;
+  });
+  series.forEach(se => {
+    const pts = se.v.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+    s += `<polyline fill="none" stroke="${se.c}" stroke-width="${se.w || 2}" ${se.dash ? `stroke-dasharray="${se.dash}"` : ''} points="${pts}"/>`;
+    se.v.forEach((v, i) => s += `<circle cx="${x(i)}" cy="${y(v)}" r="7" fill="transparent"><title>${esc(labels[i])} · ${esc(se.n)}: ${f2(v)}</title></circle>`);
+  });
+  let lx = L;
+  series.forEach(se => {
+    s += `<rect x="${lx}" y="${H - 11}" width="12" height="3" fill="${se.c}"/><text class="lg" x="${lx + 16}" y="${H - 6}">${esc(se.n)}</text>`;
+    lx += 26 + se.n.length * 6.6;
+  });
+  return s + '</svg>';
+}
+
+/* ---------- render --------------------------------------------------------- */
+function update() {
+  const R = rows();
+  const labels = R.map(x => x.m.label);
+  const cds = R.map(x => x.r.cds), css = R.map(x => x.r.css);
+  const first12 = R.slice(0, 12);
+  const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const gasMonths = R.filter(x => x.r.cheaper === 'gas').length;
+  const p0 = R[0];
+
+  $('#kpis').innerHTML = `
+    <div class="kpi big"><span class="kl">Prompt (${esc(p0.m.label)}) ${powerName.toLowerCase()}</span><span class="kv">${f2(p0.p.power)}</span><span class="ks">EUR/MWh</span></div>
+    <div class="kpi"><span class="kl">Prompt clean dark</span><span class="kv ${cls(p0.r.cds)}">${sgn(p0.r.cds)}</span><span class="ks">EUR/MWh</span></div>
+    <div class="kpi"><span class="kl">Prompt clean spark</span><span class="kv ${cls(p0.r.css)}">${sgn(p0.r.css)}</span><span class="ks">EUR/MWh</span></div>
+    <div class="kpi"><span class="kl">Next 12m avg dark / spark</span><span class="kv"><span class="${cls(avg(first12.map(x => x.r.cds)))}">${sgn(avg(first12.map(x => x.r.cds)))}</span> / <span class="${cls(avg(first12.map(x => x.r.css)))}">${sgn(avg(first12.map(x => x.r.css)))}</span></span><span class="ks">EUR/MWh</span></div>
+    <div class="kpi"><span class="kl">Gas runs first</span><span class="kv">${gasMonths} of ${R.length}</span><span class="ks">months on the curve</span></div>`;
+
+  $('#c-spreads').innerHTML = lineChart([
+    { n: 'Clean dark spread', v: cds, c: 'var(--coal)' },
+    { n: 'Clean spark spread', v: css, c: 'var(--gas)' },
+  ], labels, { zero: true, label: 'Clean dark and spark spreads' });
+
+  $('#c-costs').innerHTML = lineChart([
+    { n: powerName + ' power', v: R.map(x => x.p.power), c: 'var(--accent)', w: 2.4 },
+    { n: 'Coal fuel + carbon', v: R.map(x => x.r.coal.fuel + x.r.coal.carbon), c: 'var(--coal)', dash: '5 4' },
+    { n: 'Gas fuel + carbon', v: R.map(x => x.r.gas.fuel + x.r.gas.carbon), c: 'var(--gas)', dash: '5 4' },
+  ], labels, { label: 'Power against fuel and carbon costs' });
+
+  $('#c-switch').innerHTML = lineChart([
+    { n: 'TTF', v: R.map(x => x.p.ttf), c: 'var(--gas)', w: 2.4 },
+    { n: 'Switching TTF', v: R.map(x => x.r.switchTtf), c: 'var(--accent)', dash: '5 4' },
+  ], labels, { label: 'TTF against the switching TTF', shade: R.map(x => x.r.cheaper === 'gas') });
+
+  let t = `<table class="tb"><tr><th>Month</th><th class="n">API2 $/t</th><th class="n">TTF</th><th class="n">EUA</th><th class="n">${powerName}</th>
+    <th class="n">Coal SRMC</th><th class="n">Gas SRMC</th><th class="n">Dark</th><th class="n">Spark</th><th class="n">Switch TTF</th><th>First</th></tr>`;
+  R.forEach(({ m, p, r }) => {
+    t += `<tr><td>${esc(m.label)}</td><td class="n">${f2(p.api2Usd)}</td><td class="n">${f2(p.ttf)}</td><td class="n">${f2(p.eua)}</td><td class="n">${f2(p.power)}</td>
+      <td class="n">${f2(r.coal.srmc)}</td><td class="n">${f2(r.gas.srmc)}</td><td class="n ${cls(r.cds)}">${f2(r.cds)}</td><td class="n ${cls(r.css)}">${f2(r.css)}</td>
+      <td class="n">${f2(r.switchTtf)}</td><td class="${r.cheaper === 'gas' ? 'gasc' : 'coalc'}">${r.cheaper}</td></tr>`;
+  });
+  $('#table').innerHTML = t + '</table>';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('#asof').textContent = CURVE.source === 'demo'
+    ? 'Demo curve: illustrative prices, not market data. Run tools/bloomberg_prices.py for live prices.'
+    : `${CURVE.source} prices as of ${CURVE.asof}. EUR/USD ${f2(CURVE.eurusd)}.`;
+  if (CURVE.source === 'demo') $('#asof').classList.add('demo');
+  renderInputs();
+  update();
+});
+
+
+</script>
+</body></html>
