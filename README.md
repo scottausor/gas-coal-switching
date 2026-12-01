@@ -10,6 +10,8 @@ no network.
 | `baseload.html` | **Forward-curve dashboard against baseload power.** Clean dark vs clean spark spread month by month, power against fuel + carbon costs, and TTF against the switching TTF. |
 | `peak.html` | The same against peakload power. |
 
+Both dashboards also show the **month-ahead history**, daily, with 6M / 1Y / 2Y / All ranges: historical clean dark and spark spreads, power against fuel and carbon costs, and TTF against the switching TTF.
+
 Double-click any of them. Each file is self-contained, so you can email it or
 drop it on a share.
 
@@ -35,7 +37,7 @@ python tools/bloomberg_prices.py
 ```
 
 This pulls the 36-month curve (EUA, API2, TTF, German baseload and peak,
-EUR/USD) and writes `out/index.html`, `out/baseload.html` and `out/peak.html`
+EUR/USD) and the daily month-ahead history since 2020 (`--history-from` to change it) and writes `out/index.html`, `out/baseload.html` and `out/peak.html`
 with it filled in, then opens them. `out/` is git-ignored: Bloomberg data is
 licensed to the Terminal user and must not be committed or published.
 

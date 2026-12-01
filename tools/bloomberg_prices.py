@@ -6,6 +6,7 @@ Needs a logged-in Bloomberg Terminal on this machine and `pip install blpapi`
     python tools/bloomberg_prices.py              # curve dashboards + model
     python tools/bloomberg_prices.py --months 24  # shorter curve
     python tools/bloomberg_prices.py --no-open    # don't open a browser
+    python tools/bloomberg_prices.py --history-from 2022-01-01
 
 Writes out/baseload.html, out/peak.html and out/index.html. out/ is
 git-ignored: Bloomberg data is licensed to you and must not be published, so
@@ -18,6 +19,8 @@ Tickers follow the CDS/CSS spreadsheet this model was built from:
   baseload   FEGBM{n} Index          (German baseload)
   peak       FEGPM{n} Index          (German peakload)
   EUR/USD    EURUSD Curncy
+History is the month-ahead series of the same (EEUAM1, XA2, TTFG1MON,
+FEGBM1, FEGPM1, EURUSD), daily, on the days every series has a price.
 """
 from __future__ import annotations
 
@@ -93,6 +96,62 @@ def fetch(securities: list[str]) -> dict[str, float]:
         session.stop()
 
 
+HISTORY = {  # month-ahead (M+1) contracts, the same series as curve month 1
+    "api2Usd": "XA2 Comdty",
+    "ttf": "TTFG1MON BCFV Index",
+    "eua": "EEUAM1 Index",
+    "base": "FEGBM1 Index",
+    "peak": "FEGPM1 Index",
+    "eurusd": "EURUSD Curncy",
+}
+
+
+def fetch_history(start: date) -> dict:
+    """Daily PX_LAST for the month-ahead series, kept only on days all have."""
+    import blpapi
+
+    opts = blpapi.SessionOptions()
+    opts.setServerHost("localhost")
+    opts.setServerPort(8194)
+    session = blpapi.Session(opts)
+    if not session.start() or not session.openService("//blp/refdata"):
+        sys.exit("Could not start a Bloomberg session for the history request.")
+    series: dict[str, dict[str, float]] = {}
+    try:
+        svc = session.getService("//blp/refdata")
+        for key, sec in HISTORY.items():
+            req = svc.createRequest("HistoricalDataRequest")
+            req.getElement("securities").appendValue(sec)
+            req.getElement("fields").appendValue(FIELD)
+            req.set("startDate", start.strftime("%Y%m%d"))
+            req.set("endDate", date.today().strftime("%Y%m%d"))
+            req.set("periodicitySelection", "DAILY")
+            session.sendRequest(req)
+            got: dict[str, float] = {}
+            while True:
+                ev = session.nextEvent(15000)
+                for msg in ev:
+                    if not msg.hasElement("securityData"):
+                        continue
+                    fd = msg.getElement("securityData").getElement("fieldData")
+                    for i in range(fd.numValues()):
+                        row = fd.getValueAsElement(i)
+                        if row.hasElement(FIELD):
+                            got[str(row.getElementAsDatetime("date"))[:10]] = row.getElementAsFloat(FIELD)
+                if ev.eventType() == blpapi.Event.RESPONSE:
+                    break
+                if ev.eventType() == blpapi.Event.TIMEOUT:
+                    sys.exit(f"Bloomberg timed out on the history for {sec}.")
+            series[key] = got
+    finally:
+        session.stop()
+
+    cols = ["d", "api2Usd", "ttf", "eua", "base", "peak", "eurusd"]
+    days = sorted(set.intersection(*(set(v) for v in series.values())))
+    rows = [[d] + [round(series[c][d], 4) for c in cols[1:]] for d in days]
+    return {"label": "Month ahead", "cols": cols, "rows": rows}
+
+
 def month_label(first: date, n: int) -> str:
     y, m = divmod(first.month - 1 + n, 12)
     return date(first.year + y, m + 1, 1).strftime("%b-%y")
@@ -130,6 +189,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--months", type=int, default=36, help="curve length, 1-37 (default 36)")
     ap.add_argument("--no-open", action="store_true", help="write the files but do not open a browser")
+    ap.add_argument("--history-from", default="2020-01-01",
+                    help="start of the month-ahead history, YYYY-MM-DD (default 2020-01-01)")
     a = ap.parse_args()
     if not 1 <= a.months <= 37:
         sys.exit("--months must be between 1 and 37")
@@ -139,6 +200,7 @@ def main() -> None:
             sys.exit(f"{f} is missing - run `node build.js` first.")
 
     curve = build_curve(a.months)
+    curve["history"] = fetch_history(date.fromisoformat(a.history_from))
     OUT.mkdir(exist_ok=True)
     blob = json.dumps(curve, separators=(",", ":"))
     marker = re.compile(r"/\*CURVE-START\*/.*?/\*CURVE-END\*/", re.S)
@@ -155,7 +217,9 @@ def main() -> None:
                     "eua": p["eua"], "power": p["base"]}
     print(f"prompt {p['label']}: API2 {p['api2Usd']:.2f} $/t, TTF {p['ttf']:.2f}, "
           f"EUA {p['eua']:.2f}, base {p['base']:.2f}, peak {p['peak']:.2f}, EURUSD {curve['eurusd']:.4f}")
-    print(f"wrote {len(curve['months'])} months to {OUT}")
+    h = curve["history"]["rows"]
+    print(f"wrote {len(curve['months'])} curve months and {len(h)} days of month-ahead history "
+          f"({h[0][0] if h else '-'} to {h[-1][0] if h else '-'}) to {OUT}")
     if not a.no_open:
         webbrowser.open((OUT / "index.html").as_uri() + js_hash(prompt_state))
         webbrowser.open((OUT / "baseload.html").as_uri())

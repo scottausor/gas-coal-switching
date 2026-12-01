@@ -68,7 +68,8 @@ function lineChart(series, labels, opts = {}) {
   }
   if (opts.zero) s += `<line class="zl" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
   const step = Math.ceil(n / 12);
-  labels.forEach((l, i) => { if (i % step === 0) s += `<text class="bl" x="${x(i)}" y="${H - 22}">${esc(l)}</text>`; });
+  const fmt = opts.tickFmt || (l => l);
+  labels.forEach((l, i) => { if (i % step === 0) s += `<text class="bl" x="${x(i)}" y="${H - 22}">${esc(fmt(l))}</text>`; });
   if (opts.shade) opts.shade.forEach((on, i) => {
     if (!on) return;
     const w = (W - L - R) / Math.max(n - 1, 1);
@@ -77,7 +78,8 @@ function lineChart(series, labels, opts = {}) {
   series.forEach(se => {
     const pts = se.v.map((v, i) => `${x(i)},${y(v)}`).join(' ');
     s += `<polyline fill="none" stroke="${se.c}" stroke-width="${se.w || 2}" ${se.dash ? `stroke-dasharray="${se.dash}"` : ''} points="${pts}"/>`;
-    se.v.forEach((v, i) => s += `<circle cx="${x(i)}" cy="${y(v)}" r="7" fill="transparent"><title>${esc(labels[i])} · ${esc(se.n)}: ${f2(v)}</title></circle>`);
+    if (opts.hover !== false)
+      se.v.forEach((v, i) => s += `<circle cx="${x(i)}" cy="${y(v)}" r="7" fill="transparent"><title>${esc(labels[i])} · ${esc(se.n)}: ${f2(v)}</title></circle>`);
   });
   let lx = L;
   series.forEach(se => {
@@ -128,6 +130,62 @@ function update() {
       <td class="n">${f2(r.switchTtf)}</td><td class="${r.cheaper === 'gas' ? 'gasc' : 'coalc'}">${r.cheaper}</td></tr>`;
   });
   $('#table').innerHTML = t + '</table>';
+  renderHistory();
+}
+
+/* ---------- month-ahead history ------------------------------------------- */
+let histMonths = 12;
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monYr = d => MON[+d.slice(5, 7) - 1] + '-' + d.slice(2, 4);
+
+function histRows() {
+  const H = CURVE.history;
+  if (!H || !H.rows.length) return [];
+  const ix = Object.fromEntries(H.cols.map((c, i) => [c, i]));
+  let rows = H.rows;
+  if (histMonths) {
+    const last = new Date(rows[rows.length - 1][ix.d]);
+    last.setUTCMonth(last.getUTCMonth() - histMonths);
+    const cut = last.toISOString().slice(0, 10);
+    rows = rows.filter(r => r[ix.d] >= cut);
+  }
+  return rows.map(r => {
+    const p = { ...plant, api2Usd: r[ix.api2Usd], ttf: r[ix.ttf], eua: r[ix.eua],
+      eurusd: r[ix.eurusd] || CURVE.eurusd, power: r[ix[powerKey]] };
+    return { d: r[ix.d], p, r: compute(p) };
+  });
+}
+
+function renderHistory() {
+  const all = histRows();
+  if (!all.length) {
+    document.querySelectorAll('.sect,.hist-ctl,#h-spreads,#h-costs,#h-switch').forEach(el => (el.closest('.card') || el).hidden = true);
+    return;
+  }
+  // stats on every day in the window, drawing on at most ~400 points
+  const k = Math.ceil(all.length / 400);
+  const R = all.filter((_, i) => i % k === 0 || i === all.length - 1);
+  const labels = R.map(x => x.d);
+  const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const last = all[all.length - 1];
+  const gasDays = all.filter(x => x.r.cheaper === 'gas').length;
+  $('#h-kpis').innerHTML = `${all[0].d} to ${last.d} · average dark <b class="${cls(avg(all.map(x => x.r.cds)))}">${sgn(avg(all.map(x => x.r.cds)))}</b>,
+    spark <b class="${cls(avg(all.map(x => x.r.css)))}">${sgn(avg(all.map(x => x.r.css)))}</b> ·
+    gas ran first on <b>${Math.round(100 * gasDays / all.length)}%</b> of ${all.length} days`;
+  const opts = { hover: false, tickFmt: monYr };
+  $('#h-spreads').innerHTML = lineChart([
+    { n: 'Clean dark spread', v: R.map(x => x.r.cds), c: 'var(--coal)', w: 1.5 },
+    { n: 'Clean spark spread', v: R.map(x => x.r.css), c: 'var(--gas)', w: 1.5 },
+  ], labels, { ...opts, zero: true, label: 'Historical month-ahead spreads' });
+  $('#h-costs').innerHTML = lineChart([
+    { n: powerName + ' power', v: R.map(x => x.p.power), c: 'var(--accent)', w: 1.6 },
+    { n: 'Coal fuel + carbon', v: R.map(x => x.r.coal.fuel + x.r.coal.carbon), c: 'var(--coal)', w: 1.3 },
+    { n: 'Gas fuel + carbon', v: R.map(x => x.r.gas.fuel + x.r.gas.carbon), c: 'var(--gas)', w: 1.3 },
+  ], labels, { ...opts, label: 'Historical month-ahead power and fuel costs' });
+  $('#h-switch').innerHTML = lineChart([
+    { n: 'TTF', v: R.map(x => x.p.ttf), c: 'var(--gas)', w: 1.6 },
+    { n: 'Switching TTF', v: R.map(x => x.r.switchTtf), c: 'var(--accent)', w: 1.3, dash: '4 3' },
+  ], labels, { ...opts, shade: R.map(x => x.r.cheaper === 'gas'), label: 'Historical month-ahead TTF and switching TTF' });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -136,5 +194,10 @@ document.addEventListener('DOMContentLoaded', () => {
     : `${CURVE.source} prices as of ${CURVE.asof}. EUR/USD ${f2(CURVE.eurusd)}.`;
   if (CURVE.source === 'demo') $('#asof').classList.add('demo');
   renderInputs();
+  document.querySelectorAll('#h-range button').forEach(b => b.addEventListener('click', () => {
+    histMonths = +b.dataset.r;
+    document.querySelectorAll('#h-range button').forEach(x => x.classList.toggle('on', x === b));
+    renderHistory();
+  }));
   update();
 });
